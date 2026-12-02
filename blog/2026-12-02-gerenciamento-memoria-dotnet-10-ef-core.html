@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#10100f"><meta name="author" content="Rodolfo Schmidt">
+    <meta name="description" content="Entenda como o garbage collector funciona, diferencie memory leak de alta alocação e aplique boas práticas de memória em aplicações .NET 10 e consultas EF Core." data-i18n="memory-meta-description" data-i18n-attr="content">
+    <title data-i18n="memory-page-title">Gerenciamento de memória no .NET 10 e EF Core: evite vazamentos e desperdícios — Rodolfo Schmidt</title>
+    <meta property="og:type" content="article"><meta property="og:site_name" content="Rodolfo Schmidt"><meta property="og:title" content="Gerenciamento de memória no .NET 10 e EF Core: evite vazamentos e desperdícios — Rodolfo Schmidt" data-i18n="memory-page-title" data-i18n-attr="content"><meta property="og:description" content="Entenda como o garbage collector funciona, diferencie memory leak de alta alocação e aplique boas práticas de memória em aplicações .NET 10 e consultas EF Core." data-i18n="memory-meta-description" data-i18n-attr="content"><meta property="article:published_time" content="2026-12-02T12:00:00+00:00"><meta property="article:author" content="Rodolfo Schmidt">
+    <meta name="twitter:card" content="summary"><meta name="twitter:title" content="Gerenciamento de memória no .NET 10 e EF Core: evite vazamentos e desperdícios — Rodolfo Schmidt" data-i18n="memory-page-title" data-i18n-attr="content"><meta name="twitter:description" content="Entenda como o garbage collector funciona, diferencie memory leak de alta alocação e aplique boas práticas de memória em aplicações .NET 10 e consultas EF Core." data-i18n="memory-meta-description" data-i18n-attr="content">
+    <link rel="icon" type="image/svg+xml" href="../images/favicon.svg"><link rel="stylesheet" href="../assets/css/main.css"><script src="../assets/js/article.js?v=20261202-memory" defer></script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Gerenciamento de memória no .NET 10 e EF Core: evite vazamentos e desperdícios","description":"Entenda como o garbage collector funciona, diferencie memory leak de alta alocação e aplique boas práticas de memória em aplicações .NET 10 e consultas EF Core.","datePublished":"2026-12-02T12:00:00+00:00","inLanguage":"pt-BR","author":{"@type":"Person","name":"Rodolfo Schmidt"},"keywords":[".NET 10","Gerenciamento de memória","Garbage collector","EF Core","Performance"]}</script>
+  </head>
+  <body class="article-page">
+    <header class="site-header"><div class="container header-inner"><a class="brand" href="../index.html#home" aria-label="Rodolfo Schmidt, início" data-i18n="brand-home" data-i18n-attr="aria-label"><img class="brand-mark" src="../images/profile.svg" alt=""><span>Rodolfo Schmidt</span></a><span class="terminal-window-title"><span data-i18n="terminal-title">rodolfo@portfolio: ~/blog</span><span class="terminal-cursor" aria-hidden="true"></span></span><nav class="site-nav" aria-label="Navegação principal" data-i18n="navigation" data-i18n-attr="aria-label"><a href="../index.html#journal" data-i18n="nav-blog">Blog</a><a href="../index.html#about" data-i18n="nav-about">Sobre</a><a href="../index.html#contact"><span data-i18n="nav-contact">Contato</span> ↗</a><label class="language-control"><span class="visually-hidden" data-i18n="language-label">Escolher idioma</span><select id="article-language-select" aria-label="Escolher idioma" data-i18n="language-label" data-i18n-attr="aria-label"><option value="pt">PT</option><option value="en">EN</option></select></label></nav></div></header>
+    <main class="container article-content"><a class="article-back" href="../index.html#journal" data-i18n="back-blog">← Voltar ao blog</a><p class="eyebrow section-kicker"><span data-i18n="memory-category">.NET E PERFORMANCE</span> · <time datetime="2026-12-02T12:00:00+00:00" data-article-date>02 dez. 2026, 12:00</time></p><h1 data-i18n="memory-title">Gerenciamento de memória no .NET 10 e EF Core: evite vazamentos e desperdícios</h1><p class="article-summary" data-i18n="memory-summary">Memória é um recurso de runtime: quando objetos vivem mais do que deveriam ou consultas materializam dados demais, latência, CPU e custos de infraestrutura aumentam. Aprenda a identificar a causa e tornar alocações e ciclos de vida intencionais.</p><div class="article-tags" aria-label="Temas do artigo" data-i18n="memory-tags" data-i18n-attr="aria-label"><span data-i18n="memory-tag-dotnet">.NET 10</span><span data-i18n="memory-tag-gc">Garbage collector</span><span data-i18n="memory-tag-efcore">EF Core</span></div>
+      <article class="article-body">
+        <p data-i18n="memory-intro">No código gerenciado do .NET, o garbage collector remove objetos que já não são alcançáveis, mas isso não torna a memória ilimitada nem corrige automaticamente todas as decisões de ciclo de vida. Uma aplicação ainda pode manter objetos por acidente, criar grafos temporários enormes, rastrear resultados do banco por tempo demais ou criar recursos não gerenciados sem liberá-los. Gerenciar memória importa porque isso afeta diretamente throughput, latência, limites de contêineres e estabilidade de serviços de longa duração.</p>
+        <h2 data-i18n="memory-heading-why">Por que gerenciamento de memória importa no .NET 10</h2>
+        <p data-i18n="memory-why">O runtime pode recuperar memória gerenciada, compactar gerações e adaptar o trabalho de coleta à taxa de alocação da aplicação. Esse trabalho consome CPU e pode introduzir pausas. Em uma API .NET 10, alocações excessivas aumentam a frequência do garbage collector, elevam o working set, podem provocar throttling ou reinícios do contêiner e tornam a latência menos previsível. O objetivo não é evitar toda alocação; é alinhar ciclos de vida, tamanho de payloads e ownership à requisição e à operação de negócio.</p>
+        <h2 data-i18n="memory-heading-leak">Memory leak não é o mesmo que alta alocação</h2>
+        <p data-i18n="memory-leak">Um memory leak acontece quando objetos que já não são úteis continuam alcançáveis a partir de uma raiz, como um campo static, um cache de longa duração, um publicador de eventos, um timer ou um serviço singleton. Alta alocação é diferente: os objetos podem se tornar coletáveis, mas a aplicação os cria tão rapidamente ou em volume tão grande que o garbage collector não consegue manter o working set baixo. Os dois sintomas parecem pressão de memória, então diagnostique retenção e alocação separadamente.</p>
+        <h2 data-i18n="memory-heading-practices">Boas práticas de memória no .NET 10</h2>
+        <p data-i18n="memory-practice-lifetime">Mantenha ciclos de vida curtos. Não armazene dados específicos de uma requisição em campos static ou serviços singleton. Prefira valores imutáveis para configurações compartilhadas, limite tamanho e expiração de caches e torne explícita a ownership de buffers e streams. Um serviço scoped não deve ser capturado por um singleton, e um worker em background deve criar seu próprio scope para dependências scoped.</p>
+        <p data-i18n="memory-practice-dispose">Libere o que você possui. Objetos gerenciados são coletados automaticamente, mas streams, conexões de banco, timers, handles nativos e outros recursos IDisposable ou IAsyncDisposable ainda precisam de liberação determinística. Use using ou await using no menor escopo útil e não descarte objetos cuja ownership pertence ao framework ou a outro componente.</p>
+        <p data-i18n="memory-practice-events">Tenha cuidado com eventos e callbacks. Um publicador de longa duração mantém o assinante vivo. Remova a inscrição quando o assinante terminar, use referências fracas apenas quando a semântica for realmente adequada e prefira CancellationToken para operações com ciclo de vida definido.</p>
+        <p data-i18n="memory-practice-cache">Trate caches como orçamentos de memória, não como dicionários ilimitados. Defina tamanho máximo, expiração, eviction e métricas. Armazene apenas dados cujo custo de retenção seja menor que o de buscá-los novamente e não use cache para esconder uma consulta sem limite ou um grafo de objetos acidental.</p>
+        <h2 data-i18n="memory-heading-example-dotnet">Um ciclo de vida limitado em um serviço ASP.NET Core</h2>
+        <p data-i18n="memory-example-dotnet">O exemplo cria um scope para cada operação em background, propaga cancelamento pela cadeia de chamadas e descarta o scope mesmo quando o trabalho falha. Isso impede que um hosted service mantenha um DbContext scoped ou uma dependência semelhante à requisição para sempre.</p>
+        <pre><code>public sealed class ReportWorker(
+    IServiceScopeFactory scopeFactory,
+    ILogger&lt;ReportWorker&gt; logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var service = scope.ServiceProvider
+                .GetRequiredService&lt;ReportService&gt;();
+
+            await service.ProcessNextAsync(stoppingToken);
+            await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
+        }
+    }
+}</code></pre>
+        <h2 data-i18n="memory-heading-ef">EF Core: onde o uso de memória costuma crescer</h2>
+        <p data-i18n="memory-ef-intro">O EF Core usa change tracker para manter identidade das entidades e detectar alterações. Isso é útil em atualizações, mas rastrear cada linha de uma leitura grande mantém entidades e snapshots de relacionamentos vivos dentro do DbContext. O contexto deve representar uma unidade de trabalho, não a vida inteira do processo.</p>
+        <p data-i18n="memory-ef-projection">Projete apenas as colunas necessárias para a resposta. Selecionar diretamente para um DTO evita materializar propriedades e relacionamentos desnecessários, reduz I/O no banco e diminui a quantidade de objetos gerenciados criados pela aplicação.</p>
+        <pre><code>var result = await db.Orders
+    .AsNoTracking()
+    .Where(order =&gt; order.CustomerId == customerId)
+    .OrderByDescending(order =&gt; order.CreatedAt)
+    .Select(order =&gt; new OrderSummary(
+        order.Id,
+        order.CreatedAt,
+        order.Total))
+    .Take(100)
+    .ToListAsync(cancellationToken);</code></pre>
+        <p data-i18n="memory-ef-tracking">Para consultas somente leitura, use AsNoTracking quando identidade e atualização não forem necessárias. Se um grafo de leitura contém entidades repetidas e a resolução de identidade for útil, considere AsNoTrackingWithIdentityResolution, mas meça: ele ainda tem overhead de coordenação.</p>
+        <p data-i18n="memory-ef-context">Registre DbContext com o ciclo de vida scoped normal e nunca o mantenha em campo static, singleton, cache ou task de longa duração. Evite chamar ToListAsync antes de filtrar, ordenar, projetar ou paginar. Uma consulta que retorna um milhão de linhas é um problema de memória mesmo que seja válida no banco.</p>
+        <p data-i18n="memory-ef-stream">Para conjuntos muito grandes, processe linhas incrementalmente com IAsyncEnumerable ou uma fronteira de data reader bem desenhada, em vez de materializar tudo com ToListAsync. Streaming reduz o pico de memória, mas exige uma conexão viva durante a enumeração; portanto, mantenha a operação limitada e respeite cancelamento.</p>
+        <p data-i18n="memory-ef-batch">Para escritas, faça batches deliberadamente. Salve alterações em unidades limitadas, desanexe ou limpe entidades rastreadas quando uma importação longa não precisar mais delas e use operações set-based quando as regras do domínio permitirem. Unidades menores reduzem o pico de memória e tornam retries e tratamento de falhas mais previsíveis.</p>
+        <h2 data-i18n="memory-heading-observe">Meça antes de alterar o código</h2>
+        <p data-i18n="memory-observe">Use profiling de alocações, snapshots do managed heap, contadores de GC, métricas de requisição e logs de consultas do banco em conjunto. Observe taxa de alocação, coletas Gen 0/1/2, crescimento do LOH, working set e quantidade de entidades rastreadas. Working set crescente depois que o tráfego para sugere retenção; alta alocação com baseline estável após o GC aponta para churn. Confirme a correção sob concorrência e tamanhos de payload realistas.</p>
+        <h2 data-i18n="memory-heading-conclusion">Memória é uma preocupação arquitetural</h2>
+        <p data-i18n="memory-conclusion">No .NET 10, bom gerenciamento de memória nasce de ownership e trabalho limitados: libere recursos, limite caches, mantenha scopes curtos, projete consultas EF Core, desative tracking quando apropriado e faça streaming ou batches em operações grandes. O garbage collector é um parceiro essencial, não um substituto para o desenho de ciclos de vida. Aplicações que tornam o comportamento da memória observável são mais fáceis de escalar, diagnosticar e operar.</p>
+      </article><p class="journal-footnote"><span class="status-dot"></span><span data-i18n="article-footer">Artigo completo publicado neste portfólio.</span></p><p><strong data-i18n="closing-question">Uma pergunta para levar à próxima revisão:</strong> <span data-i18n="memory-closing">qual endpoint, job em background ou consulta EF Core do seu sistema merece um memory profile antes do próximo aumento de escala?</span></p><a class="article-back article-back-bottom" href="../index.html#journal" data-i18n="back-blog">← Voltar ao blog</a></main>
+  </body>
+</html>

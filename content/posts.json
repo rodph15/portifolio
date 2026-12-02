@@ -1,5 +1,22 @@
 [
   {
+    "slug": "2026-12-02-gerenciamento-memoria-dotnet-10-ef-core",
+    "url": "blog/2026-12-02-gerenciamento-memoria-dotnet-10-ef-core.html",
+    "title": {
+      "pt": "Gerenciamento de memória no .NET 10 e EF Core: evite vazamentos e desperdícios",
+      "en": "Memory management in .NET 10 and EF Core: avoid leaks and waste"
+    },
+    "summary": {
+      "pt": "Entenda como o garbage collector funciona, diferencie memory leak de alta alocação e aplique boas práticas de memória em aplicações .NET 10 e consultas EF Core.",
+      "en": "Understand how the garbage collector works, distinguish memory leaks from high allocation, and apply memory best practices in .NET 10 and EF Core applications."
+    },
+    "category": {
+      "pt": ".NET e performance",
+      "en": ".NET & performance"
+    },
+    "publishedAt": "2026-12-02T12:00:00+00:00"
+  },
+  {
     "slug": "2026-11-25-minimal-apis-vs-controllers-dotnet-10",
     "url": "blog/2026-11-25-minimal-apis-vs-controllers-dotnet-10.html",
     "title": {"pt": "Minimal APIs ou Controllers no .NET 10: diferenças, vantagens e desvantagens", "en": "Minimal APIs or Controllers in .NET 10: differences, benefits, and trade-offs"},

@@ -1,6 +1,7 @@
 # Local editor and integration settings
 .idea/
 .vscode/
+.github/*.md
 .mcp.json
 
 # Local Copilot skills and workflows; do not publish with the portfolio
