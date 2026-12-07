@@ -1,5 +1,22 @@
 [
   {
+    "slug": "2026-12-07-stack-heap-garbage-collector-dotnet",
+    "url": "blog/2026-12-07-stack-heap-garbage-collector-dotnet.html",
+    "title": {
+      "pt": "Stack e heap no .NET: onde as instâncias vivem e como o Garbage Collector trabalha",
+      "en": "Stack and heap in .NET: where instances live and how the Garbage Collector works"
+    },
+    "summary": {
+      "pt": "Entenda a diferença entre stack e managed heap, por que tipos valor não vão sempre para a stack e como o Garbage Collector encontra, promove e libera objetos no .NET.",
+      "en": "Understand the difference between the stack and the managed heap, why value types do not always live on the stack, and how the Garbage Collector finds, promotes, and releases objects in .NET."
+    },
+    "category": {
+      "pt": ".NET e gerenciamento de memória",
+      "en": ".NET & memory management"
+    },
+    "publishedAt": "2026-12-07T20:17:31+00:00"
+  },
+  {
     "slug": "2026-12-02-gerenciamento-memoria-dotnet-10-ef-core",
     "url": "blog/2026-12-02-gerenciamento-memoria-dotnet-10-ef-core.html",
     "title": {
