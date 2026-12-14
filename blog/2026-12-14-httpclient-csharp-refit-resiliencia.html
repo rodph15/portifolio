@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#10100f"><meta name="author" content="Rodolfo Schmidt">
+    <meta name="description" content="Entenda por que criar HttpClient por requisição, ignorar timeout e repetir qualquer erro pode derrubar sua aplicação — e veja implementações resilientes com IHttpClientFactory e Refit." data-i18n="httpclient-meta-description" data-i18n-attr="content">
+    <title data-i18n="httpclient-page-title">HttpClient em C#: problemas de uso e chamadas resilientes com Refit — Rodolfo Schmidt</title>
+    <meta property="og:type" content="article"><meta property="og:site_name" content="Rodolfo Schmidt"><meta property="og:title" content="HttpClient em C#: problemas de uso e chamadas resilientes com Refit — Rodolfo Schmidt" data-i18n="httpclient-page-title" data-i18n-attr="content"><meta property="og:description" content="Entenda por que criar HttpClient por requisição, ignorar timeout e repetir qualquer erro pode derrubar sua aplicação — e veja implementações resilientes com IHttpClientFactory e Refit." data-i18n="httpclient-meta-description" data-i18n-attr="content"><meta property="article:published_time" content="2026-12-14T19:30:16+00:00"><meta property="article:author" content="Rodolfo Schmidt">
+    <meta name="twitter:card" content="summary"><meta name="twitter:title" content="HttpClient em C#: problemas de uso e chamadas resilientes com Refit — Rodolfo Schmidt" data-i18n="httpclient-page-title" data-i18n-attr="content"><meta name="twitter:description" content="Entenda por que criar HttpClient por requisição, ignorar timeout e repetir qualquer erro pode derrubar sua aplicação — e veja implementações resilientes com IHttpClientFactory e Refit." data-i18n="httpclient-meta-description" data-i18n-attr="content">
+    <link rel="icon" type="image/svg+xml" href="../images/favicon.svg"><link rel="stylesheet" href="../assets/css/main.css"><script src="../assets/js/article.js?v=20261214-httpclient" defer></script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"HttpClient em C#: problemas de uso e chamadas resilientes com Refit","description":"Entenda por que criar HttpClient por requisição, ignorar timeout e repetir qualquer erro pode derrubar sua aplicação — e veja implementações resilientes com IHttpClientFactory e Refit.","datePublished":"2026-12-14T19:30:16+00:00","inLanguage":"pt-BR","author":{"@type":"Person","name":"Rodolfo Schmidt","sameAs":"https://www.linkedin.com/in/rodolfo-schmidt-623042b6/"},"keywords":["C#",".NET","HttpClient","Refit","IHttpClientFactory","Resiliência"]}</script>
+  </head>
+  <body class="article-page">
+    <header class="site-header"><div class="container header-inner"><a class="brand" href="../index.html#home" aria-label="Rodolfo Schmidt, início" data-i18n="brand-home" data-i18n-attr="aria-label"><img class="brand-mark" src="../images/profile.svg" alt=""><span>Rodolfo Schmidt</span></a><span class="terminal-window-title"><span data-i18n="terminal-title">rodolfo@portfolio: ~/blog</span><span class="terminal-cursor" aria-hidden="true"></span></span><nav class="site-nav" aria-label="Navegação principal" data-i18n="navigation" data-i18n-attr="aria-label"><a href="../index.html#journal" data-i18n="nav-blog">Blog</a><a href="../index.html#about" data-i18n="nav-about">Sobre</a><a href="../index.html#contact"><span data-i18n="nav-contact">Contato</span> ↗</a><label class="language-control"><span class="visually-hidden" data-i18n="language-label">Escolher idioma</span><select id="article-language-select" aria-label="Escolher idioma" data-i18n="language-label" data-i18n-attr="aria-label"><option value="pt">PT</option><option value="en">EN</option></select></label></nav></div></header>
+    <main class="container article-content"><a class="article-back" href="../index.html#journal" data-i18n="back-blog">← Voltar ao blog</a><p class="eyebrow section-kicker"><span data-i18n="httpclient-category">.NET E RESILIÊNCIA</span> · <time datetime="2026-12-14T19:30:16+00:00" data-article-date>14 dez. 2026, 19:30</time></p><h1 data-i18n="httpclient-title">HttpClient em C#: problemas de uso e chamadas resilientes com Refit</h1><p class="article-summary" data-i18n="httpclient-summary">HttpClient parece simples, mas seu ciclo de vida, timeout e política de falhas determinam se uma integração externa será estável ou um ponto de exaustão da aplicação. Veja como evitar armadilhas e construir clientes resilientes.</p><div class="article-tags" aria-label="Temas do artigo" data-i18n="httpclient-tags" data-i18n-attr="aria-label"><span data-i18n="httpclient-tag-http">HttpClient</span><span data-i18n="httpclient-tag-resilience">Resiliência</span><span data-i18n="httpclient-tag-refit">Refit</span></div>
+      <article class="article-body">
+        <p data-i18n="httpclient-intro">Chamadas HTTP para pagamentos, catálogos, autenticação ou qualquer outro fornecedor fazem parte da maioria das aplicações modernas. O problema é tratar a rede como se fosse uma chamada local: criar um cliente a cada método, esperar indefinidamente, repetir toda exceção e considerar qualquer resposta de erro como transitória. Quando a dependência fica lenta ou indisponível, esse código pode consumir sockets, threads, memória e capacidade do próprio serviço.</p>
+        <h2 data-i18n="httpclient-heading-lifecycle">O primeiro erro: criar e descartar HttpClient por requisição</h2>
+        <p data-i18n="httpclient-lifecycle">O HttpClient é uma abstração leve, mas o handler por trás dele mantém conexões e participa do gerenciamento de DNS. Criar uma instância com using para cada chamada descarta o objeto, mas pode deixar conexões em <code>TIME_WAIT</code> e provocar exaustão de portas sob carga. O resultado aparece como falhas intermitentes, mesmo quando o fornecedor remoto está saudável.</p>
+        <pre><code>public async Task&lt;string&gt; GetProductAsync(
+    int id,
+    CancellationToken cancellationToken)
+{
+    using var client = new HttpClient();
+    return await client.GetStringAsync(
+        $"https://catalog.example/products/{id}",
+        cancellationToken);
+}</code></pre>
+        <p data-i18n="httpclient-lifecycle-fix">Também existe o problema inverso: um singleton criado uma vez e mantido para sempre pode preservar conexões e informações de DNS por tempo demais. A solução recomendada no ASP.NET Core é usar <code>IHttpClientFactory</code>, que centraliza configuração, gerencia handlers e recicla conexões de forma controlada.</p>
+        <h2 data-i18n="httpclient-heading-failures">Timeout, cancelamento e erros não são opcionais</h2>
+        <p data-i18n="httpclient-failures">Sem timeout, uma requisição pode permanecer pendente enquanto consome recursos. O timeout do cliente deve ser uma decisão do caso de uso, não um valor copiado sem medir. O <code>CancellationToken</code> da requisição também precisa atravessar a chamada, para que o trabalho seja interrompido quando o usuário desconectar ou o servidor atingir seu limite.</p>
+        <p data-i18n="httpclient-status">Trate os resultados por categoria. Um erro de DNS, conexão recusada ou resposta 5xx pode ser transitório. Já um 400, 401, 403 ou 404 normalmente exige correção da entrada, autenticação ou regra de negócio; repetir não resolve. Mesmo 5xx pode representar uma operação que o servidor executou antes de a conexão cair.</p>
+        <h2 data-i18n="httpclient-heading-factory">Um cliente tipado com IHttpClientFactory</h2>
+        <p data-i18n="httpclient-factory-intro">Um cliente tipado dá nome à integração e deixa a URL base, headers e dependências explícitos. O pipeline de resiliência deve ser aplicado no ponto de composição, não espalhado por cada endpoint.</p>
+        <pre><code>public sealed class CatalogClient(HttpClient httpClient)
+{
+    public async Task&lt;Product?&gt; GetAsync(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.GetAsync(
+            $"products/{id}",
+            cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync&lt;Product&gt;(
+            cancellationToken);
+    }
+}
+
+builder.Services
+    .AddHttpClient&lt;CatalogClient&gt;(client =>
+    {
+        client.BaseAddress = new Uri("https://catalog.example/");
+        client.Timeout = TimeSpan.FromSeconds(5);
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(
+            "Portfolio.Api/1.0");
+    });</code></pre>
+        <p data-i18n="httpclient-factory-note">Esse registro resolve o ciclo de vida do handler, mas não cria resiliência sozinho. Timeout, retry e circuit breaker precisam de uma política coerente com a operação. O retry deve ser limitado, ter backoff e jitter e ser reservado a operações idempotentes ou protegidas por idempotency key.</p>
+        <h2 data-i18n="httpclient-heading-resilience">Resiliência nativa para chamadas HTTP</h2>
+        <p data-i18n="httpclient-resilience">Nas aplicações ASP.NET Core atuais, <code>Microsoft.Extensions.Http.Resilience</code> oferece handlers integrados ao <code>IHttpClientFactory</code>. O handler padrão combina timeout, retry, circuit breaker e controle de concorrência com predicados orientados a HTTP. Comece pelo padrão e customize quando métricas e o contrato do fornecedor justificarem.</p>
+        <pre><code>builder.Services
+    .AddHttpClient&lt;CatalogClient&gt;(client =>
+    {
+        client.BaseAddress = new Uri("https://catalog.example/");
+    })
+    .AddStandardResilienceHandler(options =>
+    {
+        options.TotalRequestTimeout.Timeout =
+            TimeSpan.FromSeconds(8);
+        options.AttemptTimeout.Timeout =
+            TimeSpan.FromSeconds(3);
+        options.Retry.MaxRetryAttempts = 2;
+        options.CircuitBreaker.SamplingDuration =
+            TimeSpan.FromSeconds(30);
+    });</code></pre>
+        <p data-i18n="httpclient-resilience-warning">Não use retry para esconder indisponibilidade nem repita comandos de escrita sem avaliar duplicidade. Para uma cobrança, por exemplo, prefira uma chave de idempotência e um endpoint que permita consultar o resultado antes de tentar novamente. Resiliência sem semântica de negócio pode transformar uma falha de rede em duas cobranças.</p>
+        <h2 data-i18n="httpclient-heading-refit">Refit: contrato declarativo sem perder controle</h2>
+        <p data-i18n="httpclient-refit-intro">Refit transforma uma interface anotada em um cliente HTTP tipado. Isso reduz código repetitivo de serialização, rotas e headers, mas não elimina decisões de timeout, cancelamento ou resiliência. O contrato continua sendo C# e pode ser testado como uma dependência explícita.</p>
+        <pre><code>public sealed record Product(
+    int Id,
+    string Name,
+    decimal Price);
+
+public interface ICatalogApi
+{
+    [Get("/products/{id}")]
+    Task&lt;ApiResponse&lt;Product&gt;&gt; GetProductAsync(
+        int id,
+        CancellationToken cancellationToken);
+}
+
+builder.Services
+    .AddRefitClient&lt;ICatalogApi&gt;()
+    .ConfigureHttpClient(client =>
+    {
+        client.BaseAddress = new Uri("https://catalog.example/");
+        client.Timeout = TimeSpan.FromSeconds(5);
+    })
+    .AddStandardResilienceHandler(options =>
+    {
+        options.Retry.MaxRetryAttempts = 2;
+        options.TotalRequestTimeout.Timeout =
+            TimeSpan.FromSeconds(8);
+    });</code></pre>
+        <p data-i18n="httpclient-refit-usage">O serviço de aplicação pode depender de <code>ICatalogApi</code> sem conhecer a implementação do transporte. Ainda assim, examine <code>ApiResponse&lt;T&gt;</code> e diferencie status, payload e exceções. Uma resposta 404 pode ser um resultado esperado; uma falha de conexão deve ser observável e traduzida para o comportamento que o domínio espera.</p>
+        <h2 data-i18n="httpclient-heading-observability">Resiliência precisa ser observável</h2>
+        <p data-i18n="httpclient-observability">Registre o nome do cliente, destino permitido, duração, status, tentativa e motivo de falha — sem incluir tokens, cookies ou payloads sensíveis. Métricas devem mostrar taxa de erro, latência por tentativa, número de retries, circuitos abertos e requisições canceladas. Um retry silencioso pode reduzir erros aparentes enquanto aumenta a carga no fornecedor.</p>
+        <h2 data-i18n="httpclient-heading-checklist">Uma implementação resiliente não é um retry infinito</h2>
+        <p data-i18n="httpclient-checklist">Use <code>IHttpClientFactory</code> ou <code>AddRefitClient</code>, defina timeout total e por tentativa, propague cancelamento, limite retries, aplique backoff com jitter e selecione apenas falhas transitórias. Combine circuit breaker e limites de concorrência quando uma dependência degradada puder consumir os recursos da aplicação. Para escritas, defina idempotência antes de habilitar retry.</p>
+        <p data-i18n="httpclient-conclusion">O objetivo não é fazer uma chamada HTTP sempre funcionar. É falhar de maneira limitada, rápida e compreensível quando a rede ou o fornecedor falhar. Um cliente tipado, um pipeline configurado no ponto de composição e um contrato Refit podem tornar essa fronteira explícita; métricas e testes de falha mostram se a política realmente protege o sistema.</p>
+      </article><p class="journal-footnote"><span class="status-dot"></span><span data-i18n="article-footer">Artigo completo publicado neste portfólio.</span></p><p><strong data-i18n="closing-question">Uma pergunta para levar à próxima revisão:</strong> <span data-i18n="httpclient-closing">quais chamadas externas da sua aplicação ainda podem esperar para sempre ou ser repetidas sem uma regra de idempotência?</span></p><a class="article-back article-back-bottom" href="../index.html#journal" data-i18n="back-blog">← Voltar ao blog</a></main>
+  </body>
+</html>

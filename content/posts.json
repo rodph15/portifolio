@@ -1,5 +1,22 @@
 [
   {
+    "slug": "2026-12-14-httpclient-csharp-refit-resiliencia",
+    "url": "blog/2026-12-14-httpclient-csharp-refit-resiliencia.html",
+    "title": {
+      "pt": "HttpClient em C#: problemas de uso e chamadas resilientes com Refit",
+      "en": "HttpClient in C#: usage pitfalls and resilient calls with Refit"
+    },
+    "summary": {
+      "pt": "Entenda por que criar HttpClient por requisição, ignorar timeout e repetir qualquer erro pode derrubar sua aplicação — e veja implementações resilientes com IHttpClientFactory e Refit.",
+      "en": "Learn why creating HttpClient per request, ignoring timeouts, and retrying every error can hurt your application—and see resilient implementations with IHttpClientFactory and Refit."
+    },
+    "category": {
+      "pt": ".NET e resiliência",
+      "en": ".NET & resilience"
+    },
+    "publishedAt": "2026-12-14T19:30:16+00:00"
+  },
+  {
     "slug": "2026-12-07-stack-heap-garbage-collector-dotnet",
     "url": "blog/2026-12-07-stack-heap-garbage-collector-dotnet.html",
     "title": {
