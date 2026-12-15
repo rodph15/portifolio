@@ -17,3 +17,5 @@ Thumbs.db
 # Temporary editor files
 *.swp
 *.swo
+
+.linkedin-drafts/

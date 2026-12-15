@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#10100f"><meta name="author" content="Rodolfo Schmidt">
+    <meta name="description" content="Aprenda a usar FluentValidation em C# para separar regras de entrada do domínio, conhecer suas vantagens e limitações e escolher os cenários em que a biblioteca realmente ajuda." data-i18n="fluent-meta-description" data-i18n-attr="content">
+    <title data-i18n="fluent-page-title">FluentValidation em C#: validações claras, cenários e trade-offs — Rodolfo Schmidt</title>
+    <meta property="og:type" content="article"><meta property="og:site_name" content="Rodolfo Schmidt"><meta property="og:title" content="FluentValidation em C#: validações claras, cenários e trade-offs — Rodolfo Schmidt" data-i18n="fluent-page-title" data-i18n-attr="content"><meta property="og:description" content="Aprenda a usar FluentValidation em C# para separar regras de entrada do domínio, conhecer suas vantagens e limitações e escolher os cenários em que a biblioteca realmente ajuda." data-i18n="fluent-meta-description" data-i18n-attr="content"><meta property="article:published_time" content="2026-12-15T20:30:49+00:00"><meta property="article:author" content="Rodolfo Schmidt">
+    <meta name="twitter:card" content="summary"><meta name="twitter:title" content="FluentValidation em C#: validações claras, cenários e trade-offs — Rodolfo Schmidt" data-i18n="fluent-page-title" data-i18n-attr="content"><meta name="twitter:description" content="Aprenda a usar FluentValidation em C# para separar regras de entrada do domínio, conhecer suas vantagens e limitações e escolher os cenários em que a biblioteca realmente ajuda." data-i18n="fluent-meta-description" data-i18n-attr="content">
+    <link rel="icon" type="image/svg+xml" href="../images/favicon.svg"><link rel="stylesheet" href="../assets/css/main.css"><script src="../assets/js/article.js?v=20261215-fluent-validation" defer></script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"FluentValidation em C#: validações claras, cenários e trade-offs","description":"Aprenda a usar FluentValidation em C# para separar regras de entrada do domínio, conhecer suas vantagens e limitações e escolher os cenários em que a biblioteca realmente ajuda.","datePublished":"2026-12-15T20:30:49+00:00","inLanguage":"pt-BR","author":{"@type":"Person","name":"Rodolfo Schmidt","sameAs":"https://www.linkedin.com/in/rodolfo-schmidt-623042b6/"},"keywords":["C#",".NET","FluentValidation","Validação","ASP.NET Core","Testes"]}</script>
+  </head>
+  <body class="article-page">
+    <header class="site-header"><div class="container header-inner"><a class="brand" href="../index.html#home" aria-label="Rodolfo Schmidt, início" data-i18n="brand-home" data-i18n-attr="aria-label"><img class="brand-mark" src="../images/profile.svg" alt=""><span>Rodolfo Schmidt</span></a><span class="terminal-window-title"><span data-i18n="terminal-title">rodolfo@portfolio: ~/blog</span><span class="terminal-cursor" aria-hidden="true"></span></span><nav class="site-nav" aria-label="Navegação principal" data-i18n="navigation" data-i18n-attr="aria-label"><a href="../index.html#journal" data-i18n="nav-blog">Blog</a><a href="../index.html#about" data-i18n="nav-about">Sobre</a><a href="../index.html#contact"><span data-i18n="nav-contact">Contato</span> ↗</a><label class="language-control"><span class="visually-hidden" data-i18n="language-label">Escolher idioma</span><select id="article-language-select" aria-label="Escolher idioma" data-i18n="language-label" data-i18n-attr="aria-label"><option value="pt">PT</option><option value="en">EN</option></select></label></nav></div></header>
+    <main class="container article-content"><a class="article-back" href="../index.html#journal" data-i18n="back-blog">← Voltar ao blog</a><p class="eyebrow section-kicker"><span data-i18n="fluent-category">.NET E VALIDAÇÃO</span> · <time datetime="2026-12-15T20:30:49+00:00" data-article-date>15 dez. 2026, 20:30</time></p><h1 data-i18n="fluent-title">FluentValidation em C#: validações claras, cenários e trade-offs</h1><p class="article-summary" data-i18n="fluent-summary">Validação de entrada parece simples até acumular regras condicionais, mensagens, dependências e diferentes contratos. Veja como o FluentValidation organiza essas regras, onde ele ajuda e quando não deve substituir o domínio ou o banco.</p><div class="article-tags" aria-label="Temas do artigo" data-i18n="fluent-tags" data-i18n-attr="aria-label"><span data-i18n="fluent-tag-validation">Validação</span><span data-i18n="fluent-tag-csharp">C#</span><span data-i18n="fluent-tag-testing">Testes</span></div>
+      <article class="article-body">
+        <p data-i18n="fluent-intro">Validar uma requisição não é apenas conferir se um campo está preenchido. Uma aplicação precisa rejeitar dados malformados, orientar o consumidor da API, proteger invariantes e, em alguns casos, consultar o estado atual do sistema. O FluentValidation é uma biblioteca popular para expressar essas regras em classes C# legíveis, separadas do DTO e do endpoint.</p>
+        <h2 data-i18n="fluent-heading-what">O que é FluentValidation?</h2>
+        <p data-i18n="fluent-what">A biblioteca permite criar um validator para cada modelo ou comando e encadear regras com uma API fluente. Em vez de espalhar ifs no controller, o código concentra a validação em uma classe que pode ser executada manualmente, por pipeline ou por integração com o ASP.NET Core.</p>
+        <pre><code>public sealed record CreateUserRequest(
+    string Name,
+    string Email,
+    int Age);
+
+public sealed class CreateUserValidator
+    : AbstractValidator&lt;CreateUserRequest&gt;
+{
+    public CreateUserValidator()
+    {
+        RuleFor(x =&gt; x.Name)
+            .NotEmpty()
+            .MaximumLength(120);
+
+        RuleFor(x =&gt; x.Email)
+            .NotEmpty()
+            .EmailAddress();
+
+        RuleFor(x =&gt; x.Age)
+            .InclusiveBetween(18, 120);
+    }
+}</code></pre>
+        <p data-i18n="fluent-basic-explanation">Cada regra aponta para uma propriedade e pode produzir uma mensagem e um código de erro. O validator não precisa conhecer o controller, o banco ou o formato final da resposta. Essa separação torna o comportamento mais fácil de ler e testar.</p>
+        <h2 data-i18n="fluent-heading-api">Cenário 1: validar comandos de uma API</h2>
+        <p data-i18n="fluent-api-scenario">O caso mais comum é validar DTOs recebidos por endpoints. A validação deve responder rapidamente a problemas de formato e consistência local antes de chamar serviços externos ou persistir dados. Em uma API, o resultado precisa ser convertido em um contrato HTTP previsível.</p>
+        <pre><code>[ApiController]
+[Route("users")]
+public sealed class UsersController(
+    IValidator&lt;CreateUserRequest&gt; validator)
+    : ControllerBase
+{
+    [HttpPost]
+    public async Task&lt;IActionResult&gt; Post(
+        CreateUserRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await validator.ValidateAsync(
+            request, cancellationToken);
+
+        if (!result.IsValid)
+        {
+            return ValidationProblem(result.ToDictionary());
+        }
+
+        return Ok();
+    }
+}</code></pre>
+        <p data-i18n="fluent-api-note">Em projetos ASP.NET Core, também é possível integrar validators ao pipeline usado pela aplicação. A escolha depende da versão, da estratégia de validação automática e do contrato de erros adotado. Mesmo quando a integração é automática, é importante saber onde a validação acontece para não ocultar efeitos colaterais ou chamadas caras.</p>
+        <h2 data-i18n="fluent-heading-conditional">Cenário 2: regras condicionais e dependentes</h2>
+        <p data-i18n="fluent-conditional-scenario">Regras reais frequentemente dependem de outra propriedade. Um pedido pode exigir endereço de entrega apenas quando o tipo for físico; uma empresa pode exigir documento fiscal; um desconto pode exigir um cupom. <code>When</code>, <code>Unless</code> e condições por regra ajudam a manter a intenção próxima da validação.</p>
+        <pre><code>public sealed class CheckoutValidator
+    : AbstractValidator&lt;CheckoutRequest&gt;
+{
+    public CheckoutValidator()
+    {
+        RuleFor(x =&gt; x.PaymentMethod)
+            .IsInEnum();
+
+        When(x =&gt; x.RequiresShipping, () =&gt;
+        {
+            RuleFor(x =&gt; x.Address)
+                .NotNull()
+                .SetValidator(new AddressValidator());
+        });
+
+        RuleFor(x =&gt; x.CouponCode)
+            .NotEmpty()
+            .When(x =&gt; x.HasDiscount);
+    }
+}</code></pre>
+        <p data-i18n="fluent-conditional-note">Para objetos aninhados, um validator específico evita duplicar regras de endereço em cada fluxo. Ainda assim, não transforme o validator em um motor de negócio completo: condições que dependem de transações, concorrência ou autorização precisam continuar protegidas no serviço e no banco.</p>
+        <h2 data-i18n="fluent-heading-async">Cenário 3: validação assíncrona com dados externos</h2>
+        <p data-i18n="fluent-async-scenario">Algumas regras precisam consultar um repositório, como verificar se um nome está disponível. O FluentValidation suporta regras assíncronas, mas elas devem ser usadas com cuidado: cada consulta aumenta latência e pode gerar comportamento ruim se o validator for executado várias vezes na mesma requisição.</p>
+        <pre><code>public sealed class RegisterValidator(
+    IUserRepository users)
+    : AbstractValidator&lt;RegisterRequest&gt;
+{
+    public RegisterValidator()
+    {
+        RuleFor(x =&gt; x.Email)
+            .NotEmpty()
+            .EmailAddress()
+            .MustAsync(async (email, cancellationToken) =&gt;
+                !await users.ExistsAsync(
+                    email, cancellationToken))
+            .WithMessage("E-mail já cadastrado.");
+    }
+}</code></pre>
+        <p data-i18n="fluent-async-warning">Essa verificação é útil para uma mensagem amigável, mas não garante unicidade. Duas requisições podem passar ao mesmo tempo. A restrição única no banco e o tratamento da violação continuam sendo obrigatórios. A regra de validação melhora a experiência; a persistência protege a invariável.</p>
+        <h2 data-i18n="fluent-heading-domain">Validação de entrada não substitui invariantes do domínio</h2>
+        <p data-i18n="fluent-domain">Um validator é excelente para dados que chegam pela borda: formato de e-mail, tamanho, intervalo, campos obrigatórios e combinações simples. Mas uma regra como “uma conta não pode sacar acima do saldo disponível” depende do estado e da concorrência. Ela pertence ao domínio e precisa ser aplicada no local que controla a operação, idealmente dentro de uma transação ou mecanismo equivalente.</p>
+        <pre><code>public async Task&lt;Result&gt; WithdrawAsync(
+    Account account,
+    decimal amount,
+    CancellationToken cancellationToken)
+{
+    if (amount &lt;= 0)
+        return Result.Invalid("Valor inválido.");
+
+    if (account.Balance &lt; amount)
+        return Result.Conflict("Saldo insuficiente.");
+
+    account.Debit(amount);
+    await repository.SaveAsync(account, cancellationToken);
+    return Result.Success();
+}</code></pre>
+        <p data-i18n="fluent-domain-note">A divisão saudável é: FluentValidation para o contrato de entrada, domínio para invariantes e banco para garantias de persistência. Repetir uma regra em mais de uma camada pode ser necessário, desde que cada camada tenha uma responsabilidade clara e mensagens consistentes.</p>
+        <h2 data-i18n="fluent-heading-benefits">Vantagens do FluentValidation</h2>
+        <p data-i18n="fluent-benefits">A primeira vantagem é legibilidade: as regras ficam agrupadas por propriedade e expressam a intenção sem um bloco extenso de condicionais. A segunda é composição: validators menores podem ser reutilizados em objetos aninhados. A terceira é testabilidade: a classe pode ser executada sem subir a aplicação inteira. A quarta é flexibilidade para mensagens, códigos, severidade e condições diferentes por cenário.</p>
+        <pre><code>[Fact]
+public async Task Rejects_an_invalid_email()
+{
+    var validator = new CreateUserValidator();
+    var request = new CreateUserRequest("Ana", "invalid", 30);
+
+    var result = await validator.TestValidateAsync(request);
+
+    result.ShouldHaveValidationErrorFor(x =&gt; x.Email);
+}</code></pre>
+        <h2 data-i18n="fluent-heading-disadvantages">Desvantagens e custos</h2>
+        <p data-i18n="fluent-disadvantages">A biblioteca adiciona uma dependência, uma convenção e uma camada de abstração que a equipe precisa conhecer. Para um DTO com uma única regra, um guard clause ou uma validação nativa pode ser mais simples. Validators também podem crescer demais, esconder consultas caras ou duplicar regras que deveriam estar no domínio. A validação automática pode dificultar a compreensão do fluxo quando ninguém sabe em que ponto ela é executada.</p>
+        <p data-i18n="fluent-disadvantages-two">Há ainda um custo operacional: mensagens precisam ser localizadas, códigos de erro precisam ser estabilizados e mudanças nas regras podem quebrar clientes. Regras assíncronas podem aumentar latência e, se forem usadas para substituir constraints, criam falsas garantias. O ganho da biblioteca aparece quando a complexidade e a repetição justificam a estrutura — não por usar FluentValidation em todo lugar.</p>
+        <h2 data-i18n="fluent-heading-scenarios">Quando usar — e quando evitar</h2>
+        <p data-i18n="fluent-use">Use FluentValidation quando há muitos campos, regras condicionais, comandos reutilizados, contratos de API bem definidos, objetos aninhados ou necessidade de testes isolados. Ele também combina bem com arquiteturas em que a validação de entrada fica separada do handler e do domínio.</p>
+        <p data-i18n="fluent-avoid">Evite introduzi-lo apenas por hábito em modelos triviais. Não use validators como autorização, transação, controle de concorrência ou substituto de constraints do banco. Em jobs e mensagens, valide no consumidor mesmo que o produtor já tenha validado: fronteiras diferentes precisam ser defensivas.</p>
+        <h2 data-i18n="fluent-heading-guidelines">Boas práticas para uma adoção equilibrada</h2>
+        <p data-i18n="fluent-guidelines">Dê nomes aos validators pelo caso de uso quando as regras variarem — <code>CreateOrderValidator</code> e <code>UpdateOrderValidator</code> podem ser mais claros que um validator universal. Defina códigos de erro estáveis, propague cancelamento em regras assíncronas, não faça chamadas remotas sem necessidade e teste mensagens apenas quando elas fizerem parte do contrato. Registre validators no ponto de composição e monitore o tempo gasto em validações com dependências externas.</p>
+        <p data-i18n="fluent-conclusion">FluentValidation não torna a aplicação automaticamente mais correta. Ele oferece uma forma organizada de expressar uma parte importante da correção: a entrada que atravessa a fronteira. O melhor resultado surge quando a biblioteca trabalha junto com tipos, domínio, banco, testes e um contrato de erros explícito — cada camada protegendo aquilo que realmente conhece.</p>
+      </article><p class="journal-footnote"><span class="status-dot"></span><span data-i18n="article-footer">Artigo completo publicado neste portfólio.</span></p><p><strong data-i18n="closing-question">Uma pergunta para levar à próxima revisão:</strong> <span data-i18n="fluent-closing">quais regras da sua aplicação são apenas validação de entrada e quais precisam continuar protegidas pelo domínio e pelo banco?</span></p><a class="article-back article-back-bottom" href="../index.html#journal" data-i18n="back-blog">← Voltar ao blog</a></main>
+  </body>
+</html>

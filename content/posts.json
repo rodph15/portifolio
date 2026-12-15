@@ -1,5 +1,22 @@
 [
   {
+    "slug": "2026-12-15-fluent-validation-csharp",
+    "url": "blog/2026-12-15-fluent-validation-csharp.html",
+    "title": {
+      "pt": "FluentValidation em C#: validações claras, cenários e trade-offs",
+      "en": "FluentValidation in C#: clear validation, scenarios, and trade-offs"
+    },
+    "summary": {
+      "pt": "Aprenda a usar FluentValidation em C# para separar regras de entrada do domínio, conhecer suas vantagens e limitações e escolher os cenários em que a biblioteca realmente ajuda.",
+      "en": "Learn how to use FluentValidation in C# to separate input rules from the domain, understand its benefits and limitations, and choose the scenarios where the library really helps."
+    },
+    "category": {
+      "pt": ".NET E VALIDAÇÃO",
+      "en": ".NET & VALIDATION"
+    },
+    "publishedAt": "2026-12-15T20:30:49+00:00"
+  },
+  {
     "slug": "2026-12-14-httpclient-csharp-refit-resiliencia",
     "url": "blog/2026-12-14-httpclient-csharp-refit-resiliencia.html",
     "title": {
