@@ -1,5 +1,22 @@
 [
   {
+    "slug": "2026-12-16-autenticacao-autorizacao-apis-dotnet-10",
+    "url": "blog/2026-12-16-autenticacao-autorizacao-apis-dotnet-10.html",
+    "title": {
+      "pt": "Autenticação e autorização em APIs C# .NET 10: tipos, diferenças e frameworks",
+      "en": "Authentication and authorization in C# .NET 10 APIs: types, differences, and frameworks"
+    },
+    "summary": {
+      "pt": "Entenda a diferença entre AuthN e AuthZ, compare os principais tipos de autenticação em APIs e conheça as opções de frameworks e provedores para projetos C# .NET 10.",
+      "en": "Understand the difference between AuthN and AuthZ, compare the main API authentication types, and learn about framework and provider options for C# .NET 10 projects."
+    },
+    "category": {
+      "pt": ".NET E SEGURANÇA",
+      "en": ".NET & SECURITY"
+    },
+    "publishedAt": "2026-12-16T20:28:12+00:00"
+  },
+  {
     "slug": "2026-12-15-fluent-validation-csharp",
     "url": "blog/2026-12-15-fluent-validation-csharp.html",
     "title": {

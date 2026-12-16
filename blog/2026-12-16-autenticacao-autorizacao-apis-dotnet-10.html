@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#10100f"><meta name="author" content="Rodolfo Schmidt">
+    <meta name="description" content="Entenda a diferença entre AuthN e AuthZ, compare os principais tipos de autenticação em APIs e conheça as opções de frameworks e provedores para projetos C# .NET 10." data-i18n="auth-meta-description" data-i18n-attr="content">
+    <title data-i18n="auth-page-title">Autenticação e autorização em APIs C# .NET 10: tipos, diferenças e frameworks — Rodolfo Schmidt</title>
+    <meta property="og:type" content="article"><meta property="og:site_name" content="Rodolfo Schmidt"><meta property="og:title" content="Autenticação e autorização em APIs C# .NET 10: tipos, diferenças e frameworks — Rodolfo Schmidt" data-i18n="auth-page-title" data-i18n-attr="content"><meta property="og:description" content="Entenda a diferença entre AuthN e AuthZ, compare os principais tipos de autenticação em APIs e conheça as opções de frameworks e provedores para projetos C# .NET 10." data-i18n="auth-meta-description" data-i18n-attr="content"><meta property="article:published_time" content="2026-12-16T20:28:12+00:00"><meta property="article:author" content="Rodolfo Schmidt">
+    <meta name="twitter:card" content="summary"><meta name="twitter:title" content="Autenticação e autorização em APIs C# .NET 10: tipos, diferenças e frameworks — Rodolfo Schmidt" data-i18n="auth-page-title" data-i18n-attr="content"><meta name="twitter:description" content="Entenda a diferença entre AuthN e AuthZ, compare os principais tipos de autenticação em APIs e conheça as opções de frameworks e provedores para projetos C# .NET 10." data-i18n="auth-meta-description" data-i18n-attr="content">
+    <link rel="icon" type="image/svg+xml" href="../images/favicon.svg"><link rel="stylesheet" href="../assets/css/main.css"><script src="../assets/js/article.js?v=20261216-authentication" defer></script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Autenticação e autorização em APIs C# .NET 10: tipos, diferenças e frameworks","description":"Entenda a diferença entre AuthN e AuthZ, compare os principais tipos de autenticação em APIs e conheça as opções de frameworks e provedores para projetos C# .NET 10.","datePublished":"2026-12-16T20:28:12+00:00","inLanguage":"pt-BR","author":{"@type":"Person","name":"Rodolfo Schmidt","sameAs":"https://www.linkedin.com/in/rodolfo-schmidt-623042b6/"},"keywords":["C#",".NET 10","ASP.NET Core","Autenticação","Autorização","OAuth 2.0","OpenID Connect","JWT"]}</script>
+  </head>
+  <body class="article-page">
+    <header class="site-header"><div class="container header-inner"><a class="brand" href="../index.html#home" aria-label="Rodolfo Schmidt, início" data-i18n="brand-home" data-i18n-attr="aria-label"><img class="brand-mark" src="../images/profile.svg" alt=""><span>Rodolfo Schmidt</span></a><span class="terminal-window-title"><span data-i18n="terminal-title">rodolfo@portfolio: ~/blog</span><span class="terminal-cursor" aria-hidden="true"></span></span><nav class="site-nav" aria-label="Navegação principal" data-i18n="navigation" data-i18n-attr="aria-label"><a href="../index.html#journal" data-i18n="nav-blog">Blog</a><a href="../index.html#about" data-i18n="nav-about">Sobre</a><a href="../index.html#contact"><span data-i18n="nav-contact">Contato</span> ↗</a><label class="language-control"><span class="visually-hidden" data-i18n="language-label">Escolher idioma</span><select id="article-language-select" aria-label="Escolher idioma" data-i18n="language-label" data-i18n-attr="aria-label"><option value="pt">PT</option><option value="en">EN</option></select></label></nav></div></header>
+    <main class="container article-content"><a class="article-back" href="../index.html#journal" data-i18n="back-blog">← Voltar ao blog</a><p class="eyebrow section-kicker"><span data-i18n="auth-category">.NET E SEGURANÇA</span> · <time datetime="2026-12-16T20:28:12+00:00" data-article-date>16 dez. 2026, 20:28</time></p><h1 data-i18n="auth-title">Autenticação e autorização em APIs C# .NET 10: tipos, diferenças e frameworks</h1><p class="article-summary" data-i18n="auth-summary">Uma API segura precisa saber quem está fazendo uma requisição e o que essa identidade pode fazer. Entenda AuthN, AuthZ, os principais mecanismos e como escolher a abordagem certa no .NET 10.</p><div class="article-tags" aria-label="Temas do artigo" data-i18n="auth-tags" data-i18n-attr="aria-label"><span data-i18n="auth-tag-authn">Autenticação</span><span data-i18n="auth-tag-authz">Autorização</span><span data-i18n="auth-tag-dotnet">.NET 10</span></div>
+      <article class="article-body">
+        <p data-i18n="auth-intro">Em uma API, proteger uma rota não significa apenas colocar um token no header. É preciso definir como a identidade será comprovada, quais dados serão confiáveis, quais recursos serão permitidos e como revogar ou limitar o acesso. Em C# e ASP.NET Core, o pipeline oferece peças para implementar essas decisões, mas a arquitetura continua sendo responsabilidade da equipe.</p>
+        <h2 data-i18n="auth-heading-two-concepts">AuthN e AuthZ: duas perguntas diferentes</h2>
+        <p data-i18n="auth-authn">Autenticação, ou <strong>AuthN</strong>, responde “quem é você?”. Ela valida uma credencial: uma sessão, uma chave, um certificado ou um token emitido por uma autoridade confiável. Ao terminar essa etapa, a aplicação pode construir uma identidade para a requisição.</p>
+        <p data-i18n="auth-authz">Autorização, ou <strong>AuthZ</strong>, responde “o que você pode fazer?”. Ela avalia a identidade autenticada, o recurso solicitado, o contexto e as políticas da aplicação. Um usuário pode estar autenticado e ainda assim não poder editar um pedido, acessar dados de outra organização ou executar uma operação administrativa.</p>
+        <pre><code>[Authorize(Policy = "orders:write")]
+[HttpPost("orders")]
+public IActionResult CreateOrder(CreateOrderRequest request)
+{
+    return Ok();
+}</code></pre>
+        <p data-i18n="auth-difference">No exemplo, o middleware de autenticação precisa primeiro preencher <code>HttpContext.User</code>. Depois, a autorização avalia a policy <code>orders:write</code>. Misturar as duas preocupações costuma produzir endpoints que verificam apenas se existe um usuário, mas não se ele pode atuar sobre aquele recurso.</p>
+        <h2 data-i18n="auth-heading-types">Principais tipos de autenticação em APIs</h2>
+        <h3 data-i18n="auth-heading-api-key">API keys</h3>
+        <p data-i18n="auth-api-key">Uma API key é um segredo associado a uma aplicação ou integração, geralmente enviado em um header. É simples para integrações servidor-servidor e serviços internos, mas normalmente não representa uma pessoa e oferece pouca informação sobre escopos ou expiração. Use armazenamento seguro, rotação, limites de uso e nunca coloque a chave na URL ou em código versionado.</p>
+        <h3 data-i18n="auth-heading-basic">Basic authentication</h3>
+        <p data-i18n="auth-basic">Basic envia usuário e senha codificados em Base64 a cada requisição. Base64 não é criptografia, portanto HTTPS é obrigatório. É uma opção legada e pode ser útil em cenários controlados, mas APIs novas normalmente preferem tokens, federação ou credenciais específicas para máquinas.</p>
+        <h3 data-i18n="auth-heading-cookie">Cookies e sessões</h3>
+        <p data-i18n="auth-cookie">Aplicações web tradicionais podem autenticar com um cookie de sessão protegido pelo servidor. O navegador envia o cookie automaticamente, então proteção contra CSRF, atributos <code>Secure</code>, <code>HttpOnly</code> e <code>SameSite</code>, expiração e revogação precisam fazer parte do desenho. Para uma API consumida por múltiplos clientes, o modelo exige mais cuidado do que um bearer token explícito.</p>
+        <h3 data-i18n="auth-heading-jwt">Bearer tokens e JWT</h3>
+        <p data-i18n="auth-jwt">Um bearer token é enviado como <code>Authorization: Bearer ...</code>. JWT é um formato comum para esse token: ele carrega claims assinadas, como identificador, emissor, audiência e escopos. A API deve validar assinatura, emissor, audiência, validade e algoritmo esperado. Não coloque segredos ou dados sensíveis no payload: o conteúdo de um JWT assinado pode ser lido por quem o possui.</p>
+        <pre><code>builder.Services.AddAuthentication("Bearer")
+    .AddJwtBearer("Bearer", options =&gt;
+    {
+        options.Authority = "https://identity.example.com";
+        options.Audience = "orders-api";
+        options.RequireHttpsMetadata = true;
+    });
+
+app.UseAuthentication();
+app.UseAuthorization();</code></pre>
+        <p data-i18n="auth-jwt-note">JWT facilita validação distribuída, mas não é sinônimo de segurança automática nem de logout instantâneo. Tokens curtos, refresh tokens protegidos no cliente adequado, rotação e uma estratégia de revogação podem ser necessários. A API também deve rejeitar tokens destinados a outro serviço.</p>
+        <h3 data-i18n="auth-heading-oauth">OAuth 2.0 e OpenID Connect</h3>
+        <p data-i18n="auth-oauth">OAuth 2.0 é um framework de delegação de acesso: um cliente obtém um access token para chamar uma API sem receber a senha do usuário. OpenID Connect adiciona uma camada de identidade sobre OAuth 2.0, permitindo autenticar o usuário e obter informações padronizadas. Para login, prefira os fluxos recomendados pelo provedor, como Authorization Code com PKCE para aplicações públicas; não implemente o protocolo manualmente.</p>
+        <h3 data-i18n="auth-heading-mtls">Certificados e mTLS</h3>
+        <p data-i18n="auth-mtls">No mutual TLS, cliente e servidor apresentam certificados e ambos validam a identidade do outro. É adequado para integrações de alta confiança, redes privadas e cenários regulados. A operação é mais complexa: emissão, distribuição, rotação, revogação e mapeamento do certificado para uma identidade precisam ser automatizados.</p>
+        <h3 data-i18n="auth-heading-hmac">HMAC e assinaturas de requisição</h3>
+        <p data-i18n="auth-hmac">Uma integração pode assinar método, caminho, corpo e timestamp com uma chave compartilhada. A API recalcula a assinatura e rejeita mensagens fora da janela de tempo ou com nonce repetido. Esse modelo ajuda a proteger webhooks e integrações que precisam detectar alteração do conteúdo, mas exige canonicalização idêntica, proteção contra replay e rotação das chaves.</p>
+        <h2 data-i18n="auth-heading-aspnet">O que o ASP.NET Core oferece</h2>
+        <p data-i18n="auth-aspnet">O ASP.NET Core separa autenticação e autorização por meio de handlers e schemes. <code>AddAuthentication</code> configura como a identidade será construída; handlers como cookies, JWT bearer e certificados processam a credencial. <code>AddAuthorization</code> registra roles, claims e policies. A aplicação pode ter mais de um scheme, mas deve deixar explícito qual deles cada endpoint usa quando houver ambiguidade.</p>
+        <pre><code>builder.Services.AddAuthorization(options =&gt;
+{
+    options.AddPolicy("orders:write", policy =&gt;
+        policy.RequireClaim("scope", "orders:write"));
+});
+
+[Authorize(Policy = "orders:write")]
+app.MapPost("/orders", CreateOrder);</code></pre>
+        <p data-i18n="auth-policy">Policies são preferíveis a espalhar comparações de strings pelos endpoints. Elas podem exigir claims, roles, autenticação por um scheme específico ou um requisito customizado que consulta o recurso. Para autorização por recurso, valide também o vínculo entre o usuário e o objeto carregado; possuir um token válido não prova que o pedido pertence a ele.</p>
+        <h2 data-i18n="auth-heading-frameworks">Frameworks, bibliotecas e provedores</h2>
+        <p data-i18n="auth-frameworks-intro">“Framework de autenticação” pode significar coisas diferentes. Há componentes de runtime que validam credenciais, servidores de identidade que emitem tokens e provedores gerenciados que cuidam do login. A escolha depende de quem controla as identidades, se há múltiplas APIs, federação com empresas e quanto da operação a equipe quer assumir.</p>
+        <ul>
+          <li data-i18n="auth-framework-aspnet"><strong>ASP.NET Core Identity:</strong> sistema de usuários, senhas, roles, tokens de recuperação e integração com cookies. É uma boa base quando a aplicação mantém as contas e o banco de identidades.</li>
+          <li data-i18n="auth-framework-openiddict"><strong>OpenIddict:</strong> componentes open source para criar um servidor OAuth 2.0/OpenID Connect dentro do ecossistema .NET, quando a equipe precisa hospedar e customizar a autoridade.</li>
+          <li data-i18n="auth-framework-duende"><strong>Duende IdentityServer:</strong> servidor de identidade completo para cenários .NET que exigem centralização de tokens, clientes, escopos e federação. Avalie licença, operação e suporte antes de adotá-lo.</li>
+          <li data-i18n="auth-framework-entra"><strong>Microsoft Entra ID:</strong> provedor gerenciado para identidades organizacionais, aplicações registradas, OAuth 2.0 e OpenID Connect. É comum quando a organização já usa o ecossistema Microsoft.</li>
+          <li data-i18n="auth-framework-keycloak"><strong>Keycloak:</strong> servidor de identidade open source, com suporte a realms, federação e protocolos padrão. Pode ser uma alternativa quando a equipe quer hospedar uma autoridade independente da nuvem.</li>
+          <li data-i18n="auth-framework-managed"><strong>Auth0, Okta e Amazon Cognito:</strong> opções gerenciadas que reduzem o trabalho operacional. Compare preço, limites, residência de dados, extensibilidade, lock-in e integração com seus clientes.</li>
+        </ul>
+        <h2 data-i18n="auth-heading-choose">Como escolher a abordagem</h2>
+        <p data-i18n="auth-choose">Para uma API interna simples, uma identidade de workload com credenciais rotacionadas ou um provedor corporativo pode ser suficiente. Para uma plataforma com usuários, várias APIs e clientes móveis, OAuth 2.0/OpenID Connect normalmente oferece uma fronteira melhor. Para webhooks, HMAC pode ser mais apropriado do que emitir um usuário artificial. Para uma integração de alto nível de confiança, mTLS pode complementar o token, não necessariamente substituí-lo.</p>
+        <p data-i18n="auth-checklist">Antes de escolher, responda: quem emite a credencial, qual é sua audiência, como ela expira, como é revogada, quais claims são confiáveis, como o cliente armazena o segredo, como ocorre a rotação e como a equipe audita o uso? Também defina uma política de menor privilégio, limites de requisição, logs sem tokens e tratamento consistente para respostas 401 e 403.</p>
+        <h2 data-i18n="auth-heading-common-mistakes">Erros comuns</h2>
+        <p data-i18n="auth-mistakes">Não aceite qualquer JWT apenas porque ele decodifica; não confunda escopo com permissão de recurso; não registre headers de autorização; não use uma chave longa sem rotação; não armazene senha em texto puro; não coloque tokens em query strings; e não trate CORS como mecanismo de autenticação. CORS controla quais navegadores podem fazer chamadas, não quem pode chamar sua API com outra ferramenta.</p>
+        <p data-i18n="auth-conclusion">Autenticação estabelece a identidade; autorização limita a ação. No .NET 10, o ASP.NET Core fornece uma base sólida para conectar schemes, handlers e policies, enquanto Identity, OpenIddict, Duende, Entra ID, Keycloak e provedores gerenciados atendem diferentes níveis de controle e operação. A melhor solução não é a que usa mais protocolos: é a que torna explícitos os limites de confiança, reduz privilégios e consegue ser operada com segurança.</p>
+      </article><p class="journal-footnote"><span class="status-dot"></span><span data-i18n="article-footer">Artigo completo publicado neste portfólio.</span></p><p><strong data-i18n="closing-question">Uma pergunta para levar à próxima revisão:</strong> <span data-i18n="auth-closing">sua API sabe distinguir claramente quem é o consumidor de quais recursos ele pode acessar?</span></p><a class="article-back article-back-bottom" href="../index.html#journal" data-i18n="back-blog">← Voltar ao blog</a></main>
+  </body>
+</html>
